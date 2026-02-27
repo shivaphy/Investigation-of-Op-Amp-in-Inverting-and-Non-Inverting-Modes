@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Investigation of Op-Amp Gain & Frequency Response</title>
+    <style>
+        :root {
+            --bench-bg: #1e2124;
+            --panel-bg: #2f3136;
+            --accent-green: #00ff41;
+            --accent-amber: #ffb100;
+            --accent-blue: #0099ff;
+            --text-light: #e0e0e0;
+            --border-metal: #4f545c;
+            --danger: #ff4d4d;
+            --graph-bg: #000000;
+            --table-header: #232529;
+        }
+
+        .light-theme {
+            --bench-bg: #f0f2f5;
+            --panel-bg: #ffffff;
+            --accent-green: #008000;
+            --accent-amber: #e67e22;
+            --accent-blue: #2980b9;
+            --text-light: #2c3e50;
+            --border-metal: #bdc3c7;
+            --danger: #c0392b;
+            --graph-bg: #f8f9fa;
+            --table-header: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bench-bg);
+            color: var(--text-light);
+            margin: 0;
+            padding: 20px;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid var(--border-metal);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .header-title h1 {
+            margin: 0;
+            font-size: 1.6rem;
+            color: var(--accent-amber);
+            text-transform: uppercase;
+        }
+
+        .faculty-info {
+            text-align: right;
+            font-size: 0.85rem;
+            line-height: 1.4;
+            color: #7f8c8d;
+        }
+
+        .theme-switch {
+            background: var(--accent-amber);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .collapsible {
+            background-color: var(--panel-bg);
+            color: var(--accent-amber);
+            cursor: pointer;
+            padding: 12px;
+            width: 100%;
+            border: 1px solid var(--border-metal);
+            text-align: left;
+            outline: none;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+
+        .content {
+            padding: 0 18px;
+            display: none;
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-metal);
+            border-radius: 0 0 5px 5px;
+            margin-bottom: 20px;
+        }
+
+        .lab-container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 20px;
+            max-width: 1500px;
+            margin: auto;
+        }
+
+        .controls-panel {
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px solid var(--border-metal);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .mode-selector { display: flex; gap: 8px; margin-bottom: 20px; }
+        .mode-btn { flex: 1; padding: 10px; background: #95a5a6; border: none; color: white; cursor: pointer; border-radius: 4px; }
+        .mode-btn.active { background: var(--accent-amber); color: white; font-weight: bold; }
+
+        .slider-group { margin-bottom: 15px; }
+        .slider-group label { display: block; margin-bottom: 5px; font-size: 0.85rem; }
+        .val-display { float: right; color: var(--accent-green); font-weight: bold; }
+        input[type=range] { width: 100%; cursor: pointer; }
+
+        .tolerance-box {
+            background: rgba(0,0,0,0.05);
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px dashed var(--border-metal);
+            margin: 15px 0;
+        }
+
+        .btn-capture { background: var(--accent-green); color: white; border: none; padding: 12px; font-weight: bold; cursor: pointer; border-radius: 4px; width: 100%; margin-top: 10px; }
+        .btn-reset { background: var(--danger); color: white; border: none; padding: 10px; font-weight: bold; cursor: pointer; border-radius: 4px; width: 100%; margin-top: 10px; opacity: 0.8; }
+        .btn-reset:hover { opacity: 1; }
+
+        .visual-workspace { display: flex; flex-direction: column; gap: 20px; }
+        .tab-bar { display: flex; gap: 5px; }
+        .tab-btn { padding: 10px 20px; background: var(--panel-bg); border: 1px solid var(--border-metal); border-bottom: none; color: #7f8c8d; cursor: pointer; border-radius: 5px 5px 0 0; }
+        .tab-btn.active { background: var(--graph-bg); color: var(--accent-amber); font-weight: bold; }
+
+        .screen-container {
+            background: var(--graph-bg);
+            border: 5px solid var(--border-metal);
+            border-radius: 0 5px 5px 5px;
+            height: 400px;
+            position: relative;
+        }
+
+        canvas { width: 100%; height: 100%; }
+
+        .dmm-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+        .dmm-box { background: var(--panel-bg); border: 2px solid var(--border-metal); padding: 15px; border-radius: 8px; text-align: center; }
+        .dmm-val { font-family: monospace; font-size: 1.6rem; color: var(--accent-green); }
+        .sat-alert { color: var(--danger); font-size: 0.7rem; font-weight: bold; margin-top: 5px; }
+
+        .log-section { background: var(--panel-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--border-metal); overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { border: 1px solid var(--border-metal); padding: 8px; text-align: center; }
+        th { background: var(--table-header); color: var(--accent-amber); }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-title">
+        <h1>Investigation of Op-Amp in Inverting and Non-Inverting Modes</h1>
+    </div>
+    <div class="faculty-info">
+        <strong>Dr Shivkumar Math</strong><br>
+        Professor & HOD, Department of Physics<br>
+        Jain College of Engineering, Belagavi
+    </div>
+</header>
+
+<button class="theme-switch" onclick="toggleTheme()">🌓 Switch Theme</button>
+
+<button class="collapsible">📖 Theory & Experimental Procedure</button>
+<div class="content">
+    <h3>Theory</h3>
+    <p>Operational Amplifiers (Op-Amps) are high-gain differential amplifiers. In this experiment, we study the closed-loop gain:</p>
+    <ul>
+        <li><strong>Inverting Configuration:</strong> Vout = -(Rf / Rin) * Vin. The output is 180 degrees out of phase with the input.</li>
+        <li><strong>Non-Inverting Configuration:</strong> Vout = (1 + Rf / Rin) * Vin. The output is in phase with the input.</li>
+        <li><strong>Gain-Bandwidth Product (GBWP):</strong> Real Op-Amps have a finite bandwidth. As the frequency of the input signal increases, the effective gain decreases. The point where gain drops by 3dB is the cutoff frequency.</li>
+        <li><strong>Saturation:</strong> The output voltage cannot exceed the power supply rails (simulated here as +/- 15V).</li>
+    </ul>
+    <h3>Procedure</h3>
+    <ol>
+        <li>Select the Amplifier Mode (Inverting or Non-Inverting).</li>
+        <li>Adjust the Input Resistor (Rin) and Feedback Resistor (Rf) to set the theoretical gain.</li>
+        <li>Set the Input Voltage (Vin) and Frequency (f).</li>
+        <li>Observe the input and output waveforms on the Oscilloscope.</li>
+        <li>Switch to the Bode Plot tab to analyze the frequency response and observe the gain roll-off at higher frequencies.</li>
+        <li>The -3dB cutoff point is automatically calculated and highlighted on the Bode Plot.</li>
+        <li>Enable Component Tolerance to see how +/- 5% variation in resistors affects the practical gain.</li>
+        <li>Capture data points to populate the experimental log table.</li>
+    </ol>
+</div>
+
+<div class="lab-container">
+    <aside class="controls-panel">
+        <div class="mode-selector">
+            <button id="btnInverting" class="mode-btn active" onclick="setMode('inverting')">Inverting</button>
+            <button id="btnNonInverting" class="mode-btn" onclick="setMode('non-inverting')">Non-Inverting</button>
+        </div>
+
+        <div class="slider-group">
+            <label>Feedback Resistor (Rf): <span class="val-display" id="rf-txt">10 kOhm</span></label>
+            <input type="range" id="rf-slider" min="1" max="100" value="10">
+        </div>
+
+        <div class="slider-group">
+            <label>Input Resistor (Rin): <span class="val-display" id="rin-txt">2 kOhm</span></label>
+            <input type="range" id="rin-slider" min="0.5" max="20" value="2" step="0.5">
+        </div>
+
+        <div class="slider-group">
+            <label>Input Voltage (Vin): <span class="val-display" id="vin-txt">1.0 V</span></label>
+            <input type="range" id="vin-slider" min="0.1" max="12" value="1" step="0.1">
+        </div>
+
+        <div class="slider-group">
+            <label>Frequency (f): <span class="val-display" id="freq-txt">100 Hz</span></label>
+            <input type="range" id="freq-slider" min="10" max="5000" value="100" step="10">
+        </div>
+
+        <div class="tolerance-box">
+            <label style="display: flex; align-items: center; cursor: pointer; font-size: 0.85rem;">
+                <input type="checkbox" id="tol-check" style="width:auto; margin-right:10px;">
+                Enable +/- 5% Tolerance
+            </label>
+            <div id="tol-stats" style="display:none; font-size: 0.75rem; color: var(--accent-amber); margin-top: 8px; font-family: monospace;">
+                Actual Rf: <span id="act-rf">10.0</span>k | Rin: <span id="act-rin">2.0</span>k
+            </div>
+        </div>
+
+        <button class="btn-capture" onclick="captureData()">Capture Data Point</button>
+        <button class="btn-reset" onclick="resetLab()">Reset Lab</button>
+    </aside>
+
+    <main class="visual-workspace">
+        <div class="tab-bar">
+            <button id="tabScope" class="tab-btn active" onclick="setTab('scope')">Oscilloscope</button>
+            <button id="tabBode" class="tab-btn" onclick="setTab('bode')">Bode Plot</button>
+        </div>
+
+        <div class="screen-container">
+            <canvas id="labCanvas"></canvas>
+            <div style="position:absolute; top:10px; left:10px; font-size:11px; background:rgba(128,128,128,0.2); padding:5px; border-radius:3px;">
+                <span style="color:#e67e22">● Vin</span> | <span style="color:#27ae60">● Vout</span>
+            </div>
+        </div>
+
+        <div class="dmm-row">
+            <div class="dmm-box">
+                <div class="dmm-label">Output V (Peak)</div>
+                <div id="dmm-vout" class="dmm-val">0.00 V</div>
+                <div id="sat-label" class="sat-alert"></div>
+            </div>
+            <div class="dmm-box">
+                <div class="dmm-label" id="gain-label">Measured Gain (Av)</div>
+                <div id="dmm-gain" class="dmm-val" style="color:var(--accent-amber)">0.00</div>
+            </div>
+            <div class="dmm-box">
+                <div class="dmm-label">Phase Shift</div>
+                <div id="dmm-phase" class="dmm-val" style="color:var(--accent-blue)">180°</div>
+            </div>
+        </div>
+
+        <div class="log-section">
+            <table id="log-table">
+                <thead>
+                    <tr>
+                        <th>Mode</th>
+                        <th>Rf (kOhm)</th>
+                        <th>Rin (kOhm)</th>
+                        <th>Freq (Hz)</th>
+                        <th>Vin (V)</th>
+                        <th>Vout (V)</th>
+                        <th>Gain</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<script>
+    const V_SAT = 15;
+    const GBWP = 1000000;
+    let mode = 'inverting';
+    let activeTab = 'scope';
+    let tolEnabled = false;
+    let rfErr = 1.0, rinErr = 1.0;
+
+    const canvas = document.getElementById('labCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function toggleTheme() {
+        document.body.classList.toggle('light-theme');
+        update();
+    }
+
+    document.querySelector(".collapsible").addEventListener("click", function() {
+        this.classList.toggle("active");
+        const content = this.nextElementSibling;
+        content.style.display = content.style.display === "block" ? "none" : "block";
+    });
+
+    function setMode(m) {
+        mode = m;
+        document.getElementById('btnInverting').className = (m==='inverting')?'mode-btn active':'mode-btn';
+        document.getElementById('btnNonInverting').className = (m==='non-inverting')?'mode-btn active':'mode-btn';
+        update();
+    }
+
+    function setTab(t) {
+        activeTab = t;
+        document.getElementById('tabScope').className = (t==='scope')?'tab-btn active':'tab-btn';
+        document.getElementById('tabBode').className = (t==='bode')?'tab-btn active':'tab-btn';
+        update();
+    }
+
+    document.getElementById('tol-check').addEventListener('change', (e) => {
+        tolEnabled = e.target.checked;
+        if(tolEnabled) {
+            rfErr = 0.95 + (Math.random() * 0.1);
+            rinErr = 0.95 + (Math.random() * 0.1);
+            document.getElementById('tol-stats').style.display = 'block';
+        } else {
+            rfErr = 1.0; rinErr = 1.0;
+            document.getElementById('tol-stats').style.display = 'none';
+        }
+        update();
+    });
+
+    function update() {
+        const rf = parseFloat(document.getElementById('rf-slider').value);
+        const rin = parseFloat(document.getElementById('rin-slider').value);
+        const vin = parseFloat(document.getElementById('vin-slider').value);
+        const freq = parseFloat(document.getElementById('freq-slider').value);
+
+        const realRf = rf * rfErr;
+        const realRin = rin * rinErr;
+
+        document.getElementById('rf-txt').innerText = rf + " kOhm";
+        document.getElementById('rin-txt').innerText = rin + " kOhm";
+        document.getElementById('vin-txt').innerText = vin.toFixed(1) + " V";
+        document.getElementById('freq-txt').innerText = freq + " Hz";
+        document.getElementById('act-rf').innerText = realRf.toFixed(2);
+        document.getElementById('act-rin').innerText = realRin.toFixed(2);
+
+        const idealGain = (mode === 'inverting') ? (realRf / realRin) : (1 + (realRf / realRin));
+        const cutoff = GBWP / idealGain;
+        const freqGain = idealGain / Math.sqrt(1 + Math.pow(freq / cutoff, 2));
+
+        let vout = vin * freqGain;
+        let saturated = false;
+        if (vout > V_SAT) { vout = V_SAT; saturated = true; }
+
+        document.getElementById('dmm-vout').innerText = vout.toFixed(2) + " V";
+        
+        // Update Gain Display (Linear vs dB)
+        if (activeTab === 'bode') {
+            document.getElementById('gain-label').innerText = "Bode Magnitude (dB)";
+            document.getElementById('dmm-gain').innerText = (20 * Math.log10(vout / vin)).toFixed(2) + " dB";
+        } else {
+            document.getElementById('gain-label').innerText = "Measured Gain (Av)";
+            document.getElementById('dmm-gain').innerText = (vout / vin).toFixed(2);
+        }
+
+        document.getElementById('dmm-phase').innerText = (mode === 'inverting') ? "180°" : "0°";
+        document.getElementById('sat-label').innerText = saturated ? "⚠️ SATURATION REACHED" : "";
+
+        draw(vin, vout, freq, freqGain, cutoff);
+    }
+
+    function draw(vin, vout, freq, currentGain, cutoff) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const isLight = document.body.classList.contains('light-theme');
+        
+        ctx.strokeStyle = isLight ? '#e0e0e0' : '#1a1a1a';
+        ctx.lineWidth = 1;
+        for(let i=0; i<canvas.width; i+=40) { ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i, canvas.height); ctx.stroke(); }
+        for(let j=0; j<canvas.height; j+=40) { ctx.beginPath(); ctx.moveTo(0,j); ctx.lineTo(canvas.width,j); ctx.stroke(); }
+
+        if (activeTab === 'scope') {
+            const midY = canvas.height / 2;
+            const vScale = 12;
+
+            ctx.beginPath(); ctx.strokeStyle = '#e67e22'; ctx.lineWidth = 2;
+            for(let x=0; x<canvas.width; x++) {
+                let y = midY - Math.sin(x * 0.0005 * freq * 2 * Math.PI) * vin * vScale;
+                if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            }
+            ctx.stroke();
+
+            ctx.beginPath(); ctx.strokeStyle = '#27ae60';
+            for(let x=0; x<canvas.width; x++) {
+                let phase = (mode === 'inverting') ? Math.PI : 0;
+                let val = Math.sin(x * 0.0005 * freq * 2 * Math.PI + phase) * vout * vScale;
+                let y = midY - val;
+                if(x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            }
+            ctx.stroke();
+        } else {
+            const p = 50, w = canvas.width - 2*p, h = canvas.height - 2*p;
+            ctx.strokeStyle = '#95a5a6'; ctx.beginPath();
+            ctx.moveTo(p,p); ctx.lineTo(p, h+p); ctx.lineTo(w+p, h+p); ctx.stroke();
+            
+            const maxGain = (mode === 'inverting') ? (parseFloat(document.getElementById('rf-slider').value) / parseFloat(document.getElementById('rin-slider').value)) : (1 + parseFloat(document.getElementById('rf-slider').value) / parseFloat(document.getElementById('rin-slider').value));
+            const threeDB_Gain = maxGain / Math.sqrt(2);
+            const db_3dB = 20 * Math.log10(threeDB_Gain);
+            const y_3dB = (h+p) - (db_3dB * (h/60));
+            const x_3dB = (Math.log10(cutoff) / 6) * w + p;
+
+            ctx.setLineDash([5, 5]);
+            ctx.strokeStyle = '#e74c3c';
+            ctx.beginPath(); ctx.moveTo(p, y_3dB); ctx.lineTo(x_3dB, y_3dB); ctx.lineTo(x_3dB, h+p); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#e74c3c'; ctx.fillText("-3dB Cutoff: " + cutoff.toFixed(0) + " Hz", x_3dB + 5, y_3dB - 5);
+
+            ctx.beginPath(); ctx.strokeStyle = '#3498db'; ctx.lineWidth = 2;
+            for(let x=0; x<w; x++) {
+                let f = Math.pow(10, (x/w) * 6);
+                const rf = parseFloat(document.getElementById('rf-slider').value);
+                const rin = parseFloat(document.getElementById('rin-slider').value);
+                const gIdeal = (mode==='inverting' ? rf/rin : 1+rf/rin);
+                let g = gIdeal / Math.sqrt(1 + Math.pow(f / (GBWP/gIdeal), 2));
+                let db = 20 * Math.log10(g);
+                let y = (h+p) - (db * (h/60));
+                if(x===0) ctx.moveTo(x+p, y); else ctx.lineTo(x+p, y);
+            }
+            ctx.stroke();
+
+            let curX = (Math.log10(freq) / 6) * w + p;
+            ctx.fillStyle = '#e67e22'; ctx.beginPath(); ctx.arc(curX, (h+p) - (20*Math.log10(currentGain)*h/60), 5, 0, 7); ctx.fill();
+        }
+    }
+
+    function captureData() {
+        const tbody = document.querySelector('#log-table tbody');
+        const r = tbody.insertRow(0);
+        r.innerHTML = `<td>${mode}</td><td>${document.getElementById('rf-slider').value}</td><td>${document.getElementById('rin-slider').value}</td><td>${document.getElementById('freq-slider').value}</td><td>${document.getElementById('vin-slider').value}</td><td>${document.getElementById('dmm-vout').innerText}</td><td>${document.getElementById('dmm-gain').innerText}</td>`;
+    }
+
+    function resetLab() {
+        document.getElementById('rf-slider').value = 10;
+        document.getElementById('rin-slider').value = 2;
+        document.getElementById('vin-slider').value = 1;
+        document.getElementById('freq-slider').value = 100;
+        document.getElementById('tol-check').checked = false;
+        tolEnabled = false;
+        rfErr = 1.0; rinErr = 1.0;
+        document.getElementById('tol-stats').style.display = 'none';
+        document.querySelector('#log-table tbody').innerHTML = "";
+        setMode('inverting');
+        setTab('scope');
+        update();
+    }
+
+    function resize() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+        update();
+    }
+
+    window.addEventListener('resize', resize);
+    document.querySelectorAll('input').forEach(i => i.addEventListener('input', update));
+    resize();
+</script>
+</body>
+</html>
